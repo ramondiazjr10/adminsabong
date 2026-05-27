@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARENA MASTER | Admin HD Sync & Auto-Robot</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+
+    <!-- FIREBASE SDKS -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    
+    <!-- SUPABASE SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        :root {
+            --bg: #050505;
+            --card: #111;
+            --accent: #f1c40f;
+            --success: #2ecc71;
+            --danger: #ff4757;
+            --border: #333;
+            --sidebar-w: 340px;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            background: radial-gradient(1000px 500px at 15% -10%, #1c1c1c 0%, transparent 60%),
+                        radial-gradient(800px 400px at 110% 0%, #2a2100 0%, transparent 55%),
+                        var(--bg);
+            color: white;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        #sidebar {
+            width: var(--sidebar-w);
+            background: linear-gradient(180deg, #0a0a0a 0%, #000000 100%);
+            height: 100vh;
+            border-right: 1px solid #1c1c1c;
+            position: fixed;
+            left: 0;
+            top: 0;
+            transition: 0.35s cubic-bezier(0.4,0,0.2,1);
+            z-index: 1000;
+            overflow-y: auto;
+            box-shadow: 5px 0 25px rgba(0,0,0,0.5);
+        }
+        #sidebar.closed { left: calc(-1 * var(--sidebar-w)); }
+       .sidebar-header {
+            padding: 22px 20px;
+            text-align: center;
+            color: var(--accent);
+            font-weight: 900;
+            font-size: 15px;
+            letter-spacing: 1.5px;
+            border-bottom: 1px solid #222;
+            position: sticky;
+            top: 0;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            z-index: 10;
+        }
+       .sidebar-content { padding: 15px; }
+       .burger-menu {
+            display: flex;
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1001;
+            background: linear-gradient(135deg, var(--accent), #ffd84d);
+            color: #000;
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(241,196,15,0.3);
+            transition: 0.25s;
+            font-size: 18px;
+        }
+       .burger-menu:hover { transform: scale(1.05) rotate(-5deg); }
+        #main-content {
+            margin-left: var(--sidebar-w);
+            transition: 0.35s cubic-bezier(0.4,0,0.2,1);
+            padding: 24px;
+            min-height: 100vh;
+        }
+        #main-content.full { margin-left: 0; }
+
+       .admin-layout {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 22px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 1200px) {
+           .admin-layout { grid-template-columns: 1fr; }
+            #sidebar { left: calc(-1 * var(--sidebar-w)); }
+            #sidebar.open { left: 0; }
+            #main-content { margin-left: 0; padding-top: 80px; }
+        }
+
+       .card {
+            background: linear-gradient(180deg, #141414 0%, #0e0e0e 100%);
+            padding: 22px;
+            border-radius: 16px;
+            border: 1px solid #222;
+            margin-bottom: 22px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.03);
+            transition: 0.3s;
+        }
+       .card:hover { transform: translateY(-2px); border-color: #333; box-shadow: 0 15px 40px rgba(0,0,0,0.5); }
+        h3 { color: var(--accent); text-transform: uppercase; font-size: 12px; letter-spacing: 1.2px; margin: 0 0 15px 0; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #222; padding-bottom: 12px; font-weight: 700; }
+
+        button,.main-btn,.btn-sm,.btn-set {
+            transition: all 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275)!important;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        button:hover,.main-btn:hover,.btn-sm:hover,.btn-set:hover {
+            transform: translateY(-2px) scale(1.015);
+            filter: brightness(1.15);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+        }
+
+        #robot-popup {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 340px;
+            background: rgba(22,22,22,0.9);
+            backdrop-filter: blur(12px);
+            border: 2px solid var(--accent);
+            border-radius: 18px;
+            padding: 20px;
+            z-index: 9999;
+            display: none;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 30px rgba(241,196,15,0.15);
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp { from { transform: translateY(100px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+       .robot-header { display: flex; align-items: center; gap: 10px; color: var(--accent); font-weight: 800; margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; letter-spacing: 0.5px; }
+       .req-info { font-size: 13px; margin-bottom: 7px; display: flex; justify-content: space-between; color: #aaa; }
+       .req-val { color: var(--success); font-weight: 700; text-align: right; max-width: 60%; word-break: break-all; }
+
+       .req-image-container { text-align: center; margin-top: 10px; border: 1px solid #333; padding: 5px; border-radius: 8px; background: #000; }
+       .req-image { width: 100px; height: 100px; object-fit: cover; border-radius: 5px; cursor: zoom-in; border: 1px solid var(--accent); transition: 0.3s; }
+       .req-image:hover { transform: scale(1.05); }
+
+        #img-zoom-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index: 100000; display: none; align-items: center; justify-content: center; cursor: zoom-out; }
+        #img-zoom-overlay img { max-width: 90%; max-height: 90%; border: 2px solid var(--accent); box-shadow: 0 0 50px rgba(0,0,0,1); }
+
+       .robot-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+       .btn-approve { background: linear-gradient(135deg, #27ae60, var(--success)); border: none; color: white; padding: 12px; border-radius: 10px; font-weight: bold; }
+       .btn-reject { background: linear-gradient(135deg, #e74c3c, var(--danger)); border: none; color: white; padding: 12px; border-radius: 10px; font-weight: bold; }
+
+       .admin-video-monitor { width: 100%; max-width: 100%; background: #000; border-radius: 12px; overflow: hidden; border: 1px solid #222; aspect-ratio: 16/9; margin: 0 auto 15px auto; box-shadow: inset 0 0 40px rgba(0,0,0,0.8); }
+       .admin-video-monitor iframe { width: 100%; height: 100%; border: none; }
+       .search-area { position: relative; margin-bottom: 15px; }
+       .search-area input { width: 100%; padding: 12px 40px 12px 15px; background: #000; border: 1px solid #2a2a2a; border-radius: 10px; color: white; box-sizing: border-box; transition: 0.2s; }
+       .search-area input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(241,196,15,0.15); }
+       .search-area i { position: absolute; right: 15px; top: 14px; color: var(--accent); }
+       .guest-list { height: calc(100vh - 420px); overflow-y: auto; padding-right: 5px; min-height: 300px; }
+       .guest-item { background: #151515; padding: 12px; border-radius: 10px; margin-bottom: 10px; display: grid; grid-template-columns: 1fr auto; gap: 10px; border: 1px solid #222; align-items: center; transition: 0.2s; }
+       .guest-item:hover { background: #1a1a1a; border-color: #333; }
+       .guest-name b { color: var(--accent); font-size: 13px; letter-spacing: 0.5px; }
+       .credit-input { width: 84px; padding: 8px; background: #000; border: 1px solid #333; color: var(--success); text-align: center; border-radius: 6px; font-weight: bold; font-size: 14px; }
+       .credit-input:focus { outline: none; border-color: var(--success); }
+       .btn-sm { padding: 8px 10px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; color: white; font-weight: 600; }
+       .btn-lock { background: #2c2c2c; color: var(--danger); }
+       .btn-unlock { background: #2c2c2c; color: var(--success); }
+       .btn-copy { background: #1f3a5f; color: #5dade2; }
+       .btn-set { background: linear-gradient(135deg, var(--accent), #ffd84d); color: black; font-weight: 800; font-size: 11px; padding: 8px 10px; border-radius: 6px; letter-spacing: 0.5px; }
+        button.main-btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-weight: 800; cursor: pointer; margin-bottom: 10px; color: white; transition: 0.2s; letter-spacing: 0.5px; text-transform: uppercase; font-size: 12.5px; }
+        textarea.global-link { width: 100%; height: 64px; padding: 12px; background: #000; border: 1px solid #2a2a2a; color: #bbb; border-radius: 10px; font-size: 12px; margin-bottom: 12px; resize: none; transition: 0.2s; }
+        textarea.global-link:focus { outline: none; border-color: var(--accent); }
+       .robot-status { padding: 11px; background: linear-gradient(90deg, #001a00, #002a00); border: 1px solid rgba(46,204,113,0.3); border-radius: 10px; color: var(--success); font-size: 11px; margin-bottom: 14px; text-align: center; font-weight: 800; letter-spacing: 1px; box-shadow: 0 0 20px rgba(46,204,113,0.1); }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <div id="img-zoom-overlay" onclick="this.style.display='none'">
+        <img id="zoomed-receipt" src="">
+    </div>
+
+    <div id="robot-popup">
+        <div class="robot-header">
+            <i class="fas fa-bell"></i> PENDING REQUEST
+        </div>
+        <div id="robot-content">
+            <div class="req-info">Type: <span id="pop-type" class="req-val">---</span></div>
+            <div class="req-info">User: <span id="pop-user" class="req-val">---</span></div>
+            <div class="req-info">Full Name: <span id="pop-name" class="req-val">---</span></div>
+            <div class="req-info">GCash: <span id="pop-gcash" class="req-val">---</span></div>
+            <div class="req-info">Amount: <span id="pop-amt" class="req-val" style="font-size:18px">₱0.00</span></div>
+
+            <div id="pop-image-area" class="req-image-container" style="display:none;">
+                <div style="font-size:10px; color:#666; margin-bottom:5px;">GCASH RECEIPT:</div>
+                <img id="pop-receipt" src="" class="req-image" onclick="zoomReceipt(this.src)">
+                <div style="font-size:9px; color:var(--accent); margin-top:3px;">Click Image to Zoom</div>
+            </div>
+
+            <div class="req-info" style="margin-top:10px;">Time: <span id="pop-time" class="req-val" style="font-size:11px; color:#888">---</span></div>
+        </div>
+        <div class="robot-actions">
+            <button class="btn-reject" onclick="handleRobotAction('REJECT')">REJECT</button>
+            <button class="btn-approve" onclick="handleRobotAction('APPROVE')">APPROVE</button>
+        </div>
+    </div>
+
+    <div class="burger-menu" onclick="toggleSidebar()"><i class="fas fa-bars"></i></div>
+
+    <nav id="sidebar">
+        <div class="sidebar-header">
+            <i class="fas fa-users-cog"></i> ADMIN SIDEBAR
+        </div>
+        <div class="sidebar-content">
+            <div class="card">
+                <h3><i class="fas fa-percentage"></i> AGENT COMMISSION SYNC</h3>
+                <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+                    <input type="number" id="agent-comm-input" value="6.5" step="0.1" min="0" max="100" style="flex:1; padding:12px; background:#000; border:1px solid var(--border); color:var(--accent); border-radius:8px; text-align:center; font-weight:bold; font-size:16px;">
+                    <span style="color:#888;">%</span>
+                </div>
+                <button class="main-btn" style="background:linear-gradient(135deg, var(--accent), #ffd84d); color:black" onclick="syncAgentCommission()">SYNC COMMISSION TO ALL AGENTS</button>
+                <div style="font-size:11px; color:#666; margin-top:8px; text-align:center;">Current: <span id="current-comm">6.5%</span> | Live sync enabled</div>
+                <div style="margin-top:15px; border-top:1px solid #222; padding-top:12px;">
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                        <div style="font-size:10px; color:#666;">Agent Wallet: ₱<span id="admin-agent-wallet" style="color:var(--success)">0.00</span></div>
+                        <div style="font-size:10px; color:#666;">Commission: ₱<span id="admin-agent-comm" style="color:var(--accent)">0.00</span></div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <input type="number" id="admin-set-wallet" placeholder="Set Wallet ₱" style="padding:8px; background:#000; border:1px solid #333; color:white; border-radius:6px; font-size:12px;">
+                        <input type="number" id="admin-set-comm" placeholder="Set Comm ₱" style="padding:8px; background:#000; border:1px solid #333; color:white; border-radius:6px; font-size:12px;">
+                    </div>
+                    <button class="main-btn" style="background:#1f3a5f; margin-top:8px; padding:10px; font-size:12px; margin-bottom:0; color:#5dade2" onclick="updateAgentFunds()">UPDATE AGENT FUNDS</button>
+                    <button class="main-btn" style="background:linear-gradient(135deg,#7f1d1d,#991b1b); margin-top:8px; padding:10px; font-size:11px; margin-bottom:0;" onclick="fullAgentReset()">RESET ALL AGENTS ACTIVITY</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3><i class="fas fa-users"></i> ALL GUEST NAMES (100)</h3>
+                <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                    <button class="main-btn" style="background:var(--danger); margin-bottom:0; font-size: 10px; padding:9px;" onclick="bulkToggleLock(true)">LOCK ALL</button>
+                    <button class="main-btn" style="background:var(--success); margin-bottom:0; font-size: 10px; padding:9px;" onclick="bulkToggleLock(false)">UNLOCK ALL</button>
+                </div>
+                <div class="search-area">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="userSearch" placeholder="Search Guest..." oninput="renderGuests()">
+                </div>
+                <div class="guest-list" id="guestContainer"></div>
+            </div>
+        </div>
+    </nav>
+
+    <div id="main-content">
+        <h2 style="text-align:center; color:var(--accent); letter-spacing: 4px; margin: 5px 0 28px; font-weight:900; text-shadow: 0 0 20px rgba(241,196,15,0.3);">
+            <i class="fas fa-robot"></i> ARENA MASTER ADMIN HD
+        </h2>
+
+        <div class="admin-layout">
+            <div class="col">
+                <div class="card">
+                    <h3><i class="fas fa-video"></i> HD STREAM MONITOR</h3>
+                    <div class="admin-video-monitor">
+                        <iframe id="admin-preview" src="" allowfullscreen allow="autoplay; encrypted-media; fullscreen"></iframe>
+                    </div>
+                    <textarea id="stream-url" class="global-link" placeholder="Paste YouTube OR Facebook link here"></textarea>
+                    <button class="main-btn" style="background:#2c2c2c" onclick="updateVideo()">100% SYNC VIDEO TO PLAYERS</button>
+                </div>
+                <div class="card">
+                    <div class="robot-status">APPROVAL ROBOT: LISTENING 🤖</div>
+                    <h3><i class="fas fa-gamepad"></i> GLOBAL CONTROLS</h3>
+                    <div style="display: flex; gap: 10px;">
+                        <button class="main-btn" style="background:linear-gradient(135deg,#27ae60,var(--success))" onclick="send('status', 'OPEN')">BET OPEN</button>
+                        <button class="main-btn" style="background:linear-gradient(135deg,#c0392b,var(--danger))" onclick="send('status', 'CLOSED')">BET CLOSE</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col">
+                <div class="card">
+                    <h3><i class="fas fa-trophy"></i> DECLARE WINNER</h3>
+
+                    <div style="margin-bottom: 15px;">
+                        <input type="number" id="f-num" value="1" style="width:100%; padding:12px; background:#000; border:1px solid #333; color:white; border-radius:8px; margin-bottom:10px; text-align:center; font-weight:700; font-size:16px;">
+                        <button class="main-btn" style="background:#2a2a2a; margin-bottom: 15px;" onclick="send('fight_num', document.getElementById('f-num').value)">SET FIGHT NUMBER</button>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <button class="main-btn win-btn" style="background:linear-gradient(135deg,#8b1a1c,#b32d2e)" onclick="win('MERON')">MERON</button>
+                        <button class="main-btn win-btn" style="background:linear-gradient(135deg,#1a3d5f,#245c8d)" onclick="win('WALA')">WALA</button>
+                        <button class="main-btn win-btn" style="background:linear-gradient(135deg,#145a3a,#1e7e4c)" onclick="win('DRAW')">DRAW</button>
+                        <button class="main-btn win-btn" style="background:linear-gradient(135deg,#3a3a3a,#555555)" onclick="win('CANCEL')">CANCEL</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3><i class="fas fa-history"></i> SYSTEM LOGS</h3>
+                    <div id="admin-logs" style="font-size:11px; color:#777; height:200px; overflow-y:auto; font-family: 'Courier New', monospace; line-height:1.6;">[System] Listening...</div>
+                </div>
+                <button class="main-btn" style="background:linear-gradient(135deg,#7f1d1d,#c0392b)" onclick="fullReset()">FULL DATA RESET</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === START SUPABASE CONFIGURATION ===
+        const supabaseUrl = 'https://qnbuoemmqjnfcaondjcs.supabase.co';
+        const supabaseKey = 'sb_publishable_GaORzq-niDLGli8vdVljWA_vulhuIdA';
+        const _supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+        // === START CROSS-BROWSER SYNC LOGIC (FIREBASE) ===
+        const fbConfig = { databaseURL: "https://arena-master-sync-default-rtdb.asia-southeast1.firebasedatabase.app" };
+        try { firebase.initializeApp(fbConfig); } catch(e){}
+        const db = firebase.database();
+        const SYNC_KEYS = ['arena_global_sync','user_states','arena_stream_url','arena_global_status','arena_global_mpool','arena_global_wpool','arena_global_dpool','arena_global_lastUpdate','roadmap_data','arena_comm_rate'];
+
+        // Push local changes to Firebase & Supabase
+        const _set = localStorage.setItem;
+        localStorage.setItem = function(k,v){
+            _set.call(this,k,v);
+            if(SYNC_KEYS.includes(k) || k.startsWith('arena_')) {
+                db.ref(k).set(v);
+                syncToSupabase(k, v);
+            }
+        };
+
+        async function syncToSupabase(k, v) {
+            if(k.startsWith('arena_Guest-') && k.endsWith('_balance')) {
+                const user = k.replace('arena_', '').replace('_balance', '');
+                await _supabase.from('guest_profiles').update({ balance: v }).eq('username', user);
+            }
+            if(k === 'arena_stream_url') await _supabase.from('game_settings').update({ stream_url: v }).eq('id', 1);
+            if(k === 'arena_global_status') await _supabase.from('game_settings').update({ betting_status: v }).eq('id', 1);
+        }
+
+        // Pull Cloud changes to local
+        SYNC_KEYS.forEach(k => db.ref(k).on('value', snap => {
+            if(snap.exists()){
+                const cloudVal = snap.val();
+                if(cloudVal!== localStorage.getItem(k)){
+                    _set.call(localStorage, k, cloudVal);
+                    window.dispatchEvent(new StorageEvent('storage',{key:k, newValue:cloudVal}));
+                }
+            }
+        }));
+
+        function syncArenaKey(snap){
+            const k = snap.key;
+            const cloudVal = snap.val();
+            if(k && (k.startsWith('arena_'))){
+                if(cloudVal!== localStorage.getItem(k)){
+                    _set.call(localStorage, k, cloudVal);
+                    window.dispatchEvent(new StorageEvent('storage',{key:k, newValue:cloudVal}));
+                }
+            }
+        }
+        db.ref().on('child_added', syncArenaKey);
+        db.ref().on('child_changed', syncArenaKey);
+
+        let userStates = JSON.parse(localStorage.getItem('user_states') || '{}');
+        let currentRequest = null;
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const main = document.getElementById('main-content');
+            sidebar.classList.toggle('closed');
+            main.classList.toggle('full');
+            if(window.innerWidth <= 1200) {
+                sidebar.classList.toggle('open');
+            }
+        }
+
+        function zoomReceipt(src) {
+            document.getElementById('zoomed-receipt').src = src;
+            document.getElementById('img-zoom-overlay').style.display = 'flex';
+        }
+
+        async function initSystem() {
+            // Load Guest data from Supabase
+            const { data: guests } = await _supabase.from('guest_profiles').select('*');
+            if(guests) {
+                guests.forEach(g => {
+                    _set.call(localStorage, `arena_${g.username}_balance`, g.balance.toFixed(2));
+                    userStates[g.username] = g.is_locked;
+                });
+                _set.call(localStorage, 'user_states', JSON.stringify(userStates));
+            }
+
+            if(!localStorage.getItem('guests_initialized')) {
+                for(let i = 1; i <= 100; i++) {
+                    const id = `Guest-${String(i).padStart(3, '0')}`;
+                    if(!localStorage.getItem(`arena_${id}_balance`)) localStorage.setItem(`arena_${id}_balance`, "0.00");
+                }
+                localStorage.setItem('guests_initialized', 'true');
+            }
+
+            const existingStream = localStorage.getItem('arena_stream_url');
+            if(existingStream) {
+                document.getElementById('admin-preview').src = existingStream;
+                document.getElementById('stream-url').value = existingStream;
+            }
+
+            loadAgentCommission();
+            refreshAgentStats();
+            setInterval(refreshAgentStats, 3000);
+
+            setTimeout(() => {
+                Object.keys(localStorage).forEach(k => {
+                    if(k.startsWith('arena_')) db.ref(k).set(localStorage.getItem(k));
+                });
+                log('[System] Supabase & Firebase sync initialized ✓');
+            }, 1500);
+
+            if(window.innerWidth <= 1200) {
+                document.getElementById('sidebar').classList.add('closed');
+                document.getElementById('main-content').classList.add('full');
+            }
+        }
+
+        function loadAgentCommission() {
+            const rate = localStorage.getItem('arena_comm_rate') || '6.5';
+            document.getElementById('agent-comm-input').value = rate;
+            document.getElementById('current-comm').innerText = parseFloat(rate).toFixed(1) + '%';
+        }
+
+        function syncAgentCommission() {
+            const rate = parseFloat(document.getElementById('agent-comm-input').value);
+            if(isNaN(rate) || rate < 0 || rate > 100) return alert('Enter valid rate 0-100');
+            localStorage.setItem('arena_comm_rate', rate.toString());
+            const cmd = { type: 'commission_update', val: rate, ts: Date.now() };
+            localStorage.setItem('arena_global_sync', JSON.stringify(cmd));
+            document.getElementById('current-comm').innerText = rate.toFixed(1) + '%';
+            log(`ADMIN: Agent commission synced to ${rate}% - All agents updated ✓`);
+        }
+
+        function refreshAgentStats() {
+            const wallet = parseFloat(localStorage.getItem('arena_agent_wallet') || '0').toFixed(2);
+            const comm = parseFloat(localStorage.getItem('arena_agent_bal') || '0').toFixed(2);
+            document.getElementById('admin-agent-wallet').innerText = parseFloat(wallet).toLocaleString(undefined, {minimumFractionDigits:2});
+            document.getElementById('admin-agent-comm').innerText = parseFloat(comm).toLocaleString(undefined, {minimumFractionDigits:2});
+        }
+
+        function updateAgentFunds() {
+            const wallet = document.getElementById('admin-set-wallet').value.trim();
+            const comm = document.getElementById('admin-set-comm').value.trim();
+            let updated = false;
+            let walletVal = '', commVal = '';
+
+            if(wallet!== '' &&!isNaN(wallet)) {
+                walletVal = parseFloat(wallet).toFixed(2);
+                localStorage.setItem('arena_agent_wallet', walletVal);
+                const lastRef = localStorage.getItem('last_agent_ref') || 'AGENT777';
+                localStorage.setItem(`arena_agent_${lastRef}_wallet`, walletVal);
+                updated = true;
+            }
+            if(comm!== '' &&!isNaN(comm)) {
+                commVal = parseFloat(comm).toFixed(2);
+                localStorage.setItem('arena_agent_bal', commVal);
+                const lastRef = localStorage.getItem('last_agent_ref') || 'AGENT777';
+                localStorage.setItem(`arena_agent_${lastRef}_bal`, commVal);
+                updated = true;
+            }
+
+            if(updated) {
+                localStorage.setItem('arena_agent_sync', Date.now().toString());
+                const cmd = { type: 'agent_funds_update', wallet: walletVal, comm: commVal, ts: Date.now() };
+                localStorage.setItem('arena_global_sync', JSON.stringify(cmd));
+
+                log(`ADMIN: Agent funds updated - Wallet: ₱${walletVal||'0'}, Comm: ₱${commVal||'0'} ✓`);
+                refreshAgentStats();
+                document.getElementById('admin-set-wallet').value = '';
+                document.getElementById('admin-set-comm').value = '';
+            } else {
+                alert('Enter valid wallet or commission amount');
+            }
+        }
+
+        function fullAgentReset() {
+            if(!confirm('⚠ DELETE ALL AGENT ACTIVITY?\n\nThis will clear:\n- Bet History\n- Turnover Logs\n- Downline lists\n\nAgent Wallet and Commissions will stay safe. Continue?')) return;
+
+            const refs = new Set();
+            refs.add(localStorage.getItem('last_agent_ref') || 'AGENT777');
+            Object.keys(localStorage).forEach(k => {
+                const m = k.match(/^arena_agent_([^_]+)_/);
+                if(m) refs.add(m[1]);
+            });
+
+            refs.forEach(ref => {
+                localStorage.removeItem(`arena_agent_${ref}_turnover`);
+                localStorage.removeItem(`arena_agent_${ref}_history`);
+                localStorage.removeItem(`arena_agent_${ref}_players`);
+            });
+
+            localStorage.removeItem('arena_agent_turnover');
+            localStorage.removeItem('arena_agent_history');
+            localStorage.removeItem('arena_agent_players');
+            localStorage.removeItem('arena_pending_commissions');
+
+            const cmd = { type: 'agent_full_reset', ts: Date.now() };
+            localStorage.setItem('arena_global_sync', JSON.stringify(cmd));
+            localStorage.setItem('arena_agent_sync', Date.now().toString());
+
+            log(`ADMIN: Activity Reset - Commissions & Wallets Spared ✓`);
+            refreshAgentStats();
+        }
+
+        function renderGuests() {
+            const container = document.getElementById('guestContainer');
+            const query = document.getElementById('userSearch').value.toLowerCase();
+            container.innerHTML = '';
+            for (let i = 1; i <= 100; i++) {
+                const id = `Guest-${String(i).padStart(3, '0')}`;
+                if (id.toLowerCase().includes(query)) {
+                    const isLocked = userStates[id] === true;
+                    const balance = localStorage.getItem(`arena_${id}_balance`) || "0.00";
+                    const div = document.createElement('div');
+                    div.className = 'guest-item';
+                    div.innerHTML = `
+                        <div class="guest-name"><b>${id}</b><br><input type="number" class="credit-input" id="amt-${id}" value="${balance}" step="0.01"></div>
+                        <div class="guest-actions" style="display:flex; gap:6px;">
+                            <button class="btn-sm btn-set" onclick="updateWallet('${id}')">SET</button>
+                            <button class="btn-sm btn-copy" onclick="copyIndividualLink('${id}')"><i class="fas fa-link"></i></button>
+                            <button class="btn-sm ${isLocked? 'btn-lock' : 'btn-unlock'}" onclick="toggleLock('${id}')">${isLocked? '<i class="fas fa-lock"></i>' : '<i class="fas fa-unlock"></i>'}</button>
+                        </div>`;
+                    container.appendChild(div);
+                }
+            }
+        }
+
+        async function updateWallet(id) {
+            const val = parseFloat(document.getElementById(`amt-${id}`).value);
+            localStorage.setItem(`arena_${id}_balance`, val.toFixed(2));
+            send('balance_update', val.toFixed(2), null, null, 0, id);
+            
+            // Supabase update
+            await _supabase.from('guest_profiles').update({ balance: val }).eq('username', id);
+            log(`Credits updated for ${id} → ₱${val.toFixed(2)}`);
+        }
+
+        async function toggleLock(id) {
+            const currentState = userStates[id] === true;
+            userStates[id] =!currentState;
+            localStorage.setItem('user_states', JSON.stringify(userStates));
+            
+            // Supabase update
+            await _supabase.from('guest_profiles').update({ is_locked: !currentState }).eq('username', id);
+            
+            renderGuests();
+            send('user_update', id);
+            log(`${id} ${!currentState? 'LOCKED 🔒' : 'UNLOCKED 🔓'}`);
+        }
+
+        async function bulkToggleLock(status) {
+            const label = status? "LOCK" : "UNLOCK";
+            if(!confirm(`Proceed to ${label} ED ALL 100 Guests?`)) return;
+            for(let i = 1; i <= 100; i++) {
+                const id = `Guest-${String(i).padStart(3, '0')}`;
+                userStates[id] = status;
+            }
+            localStorage.setItem('user_states', JSON.stringify(userStates));
+            
+            // Supabase update
+            await _supabase.from('guest_profiles').update({ is_locked: status });
+            
+            renderGuests();
+            send('user_update', 'ALL_ACCOUNTS_' + Date.now());
+            log(`SYSTEM: ${label}ED ALL GUESTS`);
+        }
+
+        async function copyIndividualLink(id) {
+            const basePath = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1);
+            const link = window.location.origin + basePath + `player.html?user=${encodeURIComponent(id)}&direct=true&t=${Date.now()}`;
+            
+            // Pre-push to Supabase to ensure fresh state
+            const bal = localStorage.getItem(`arena_${id}_balance`);
+            await _supabase.from('guest_profiles').update({ balance: bal }).eq('username', id);
+            
+            navigator.clipboard.writeText(link);
+            log(`Link copied for ${id} → player.html (Sync Ready)`);
+            window.location.replace(link);
+        }
+
+        function updateVideo() {
+            let input = document.getElementById('stream-url').value.trim();
+            if(!input) return alert("Please enter a URL or Iframe code first");
+            if(input.includes('<iframe')) {
+                const match = input.match(/src=["']([^"']+)["']/);
+                if(match && match[1]) input = match[1];
+            }
+            if(input.includes('youtube.com/watch?v=')) {
+                const videoId = input.split('v=')[1].split('&')[0];
+                input = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=0&enablejsapi=1`;
+            } else if(input.includes('youtu.be/')) {
+                const videoId = input.split('youtu.be/')[1].split('?')[0];
+                input = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=0&enablejsapi=1`;
+            } else if(input.includes('youtube.com/embed/')) {
+                if(!input.includes('autoplay')) input += (input.includes('?')? '&' : '?') + 'autoplay=1';
+                if(!input.includes('mute')) input += '&mute=0';
+                if(!input.includes('enablejsapi')) input += '&enablejsapi=1';
+            }
+            else if(input.includes('facebook.com') || input.includes('fb.watch')) {
+                if(input.includes('plugins/video.php')) {
+                    if(!input.includes('autoplay')) input += (input.includes('?')? '&' : '?') + 'autoplay=true';
+                    input = input.replace(/mute=1/g, 'mute=0').replace(/muted=1/g, 'muted=0');
+                    if(!input.includes('mute')) input += '&mute=0';
+                } else {
+                    const fbUrl = input;
+                    input = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(fbUrl)}&autoplay=true&mute=0&playsinline=1&allowfullscreen=true&width=1280&height=720`; 
+                }
+            }
+            if(input.startsWith('//')) input = 'https:' + input;
+            localStorage.setItem('arena_stream_url', input);
+            const adminFrame = document.getElementById('admin-preview');
+            adminFrame.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+            adminFrame.src = input;
+            const cmd = { type: 'video_update', val: input, ts: Date.now(), forceRefresh: true };
+            localStorage.setItem('arena_global_sync', JSON.stringify(cmd));
+            log("HD Stream Synced - Audio Enabled ✓");
+        }
+
+        function startApprovalRobot() {
+            setInterval(() => {
+                let requests = JSON.parse(localStorage.getItem('arena_requests')) || [];
+                if (requests.length > 0 &&!currentRequest) {
+                    currentRequest = requests[0];
+                    const popup = document.getElementById('robot-popup');
+                    document.getElementById('pop-type').innerText = currentRequest.type;
+                    document.getElementById('pop-user').innerText = currentRequest.player || currentRequest.agent || currentRequest.name || '---';
+                    document.getElementById('pop-amt').innerText = `₱${parseFloat(currentRequest.amount).toLocaleString()}`;
+                    document.getElementById('pop-name').innerText = currentRequest.fullName || currentRequest.name || '---';
+                    document.getElementById('pop-gcash').innerText = currentRequest.number || currentRequest.gcash || '---';
+                    document.getElementById('pop-time').innerText = new Date(currentRequest.ts || Date.now()).toLocaleTimeString();
+
+                    const imgArea = document.getElementById('pop-image-area');
+                    const popReceipt = document.getElementById('pop-receipt');
+                    if(currentRequest.image) {
+                        popReceipt.src = currentRequest.image;
+                        imgArea.style.display = 'block';
+                    } else {
+                        imgArea.style.display = 'none';
+                    }
+
+                    popup.style.display = 'block';
+                }
+            }, 2000);
+        }
+
+        async function handleRobotAction(action) {
+            if (!currentRequest) return;
+            const targetUser = currentRequest.player;
+            const amount = parseFloat(currentRequest.amount);
+            
+            if(targetUser) {
+                let currentBalance = parseFloat(localStorage.getItem(`arena_${targetUser}_balance`) || 0);
+                if (action === 'APPROVE') {
+                    if (currentRequest.type === 'Deposit') {
+                        let newBal = currentBalance + amount;
+                        localStorage.setItem(`arena_${targetUser}_balance`, newBal.toFixed(2));
+                        send('balance_update', newBal.toFixed(2), null, null, amount, targetUser);
+                        
+                        // Supabase Sync
+                        await _supabase.from('guest_profiles').update({ balance: newBal }).eq('username', targetUser);
+                    }
+                }
+            }
+            
+            let requests = JSON.parse(localStorage.getItem('arena_requests')) || [];
+            requests.shift();
+            localStorage.setItem('arena_requests', JSON.stringify(requests));
+            document.getElementById('robot-popup').style.display = 'none';
+            currentRequest = null;
+            renderGuests();
+        }
+
+        function send(type, val, fight=null, winner=null, amount=0, targetUser=null) {
+            const cmd = { type, val, fight, winner, amount, targetUser, ts: Date.now() };
+            localStorage.setItem('arena_global_sync', JSON.stringify(cmd));
+        }
+
+        async function win(side) {
+            const f = document.getElementById('f-num').value;
+            let rd = JSON.parse(localStorage.getItem('roadmap_data') || '[]');
+            rd = rd.filter(i => i.fight!== f);
+            rd.unshift({ fight: f, winner: side });
+            localStorage.setItem('roadmap_data', JSON.stringify(rd.slice(0, 30)));
+            
+            // Supabase Sync
+            await _supabase.from('game_settings').update({ roadmap_data: rd.slice(0, 30), fight_num: parseInt(f) + 1 }).eq('id', 1);
+            
+            send('winner', 'CLOSED', f, side);
+            log(`WINNER DECLARED: Fight ${f} → ${side}`);
+        }
+
+        function log(msg) {
+            const l = document.getElementById('admin-logs');
+            l.innerHTML = `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>` + l.innerHTML;
+        }
+
+        async function fullReset() {
+            if(confirm("RESET DATABASE? This will clear Supabase balances for all guests.")) {
+                await _supabase.from('guest_profiles').update({ balance: 0 });
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        initSystem(); renderGuests(); startApprovalRobot();
+    </script>
+</body>
+</html>
